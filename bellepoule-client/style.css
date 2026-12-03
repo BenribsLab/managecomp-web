@@ -144,6 +144,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 .input-icon > .icon { position: absolute; left: 0.75rem; color: var(--muted); pointer-events: none; }
 .input-icon input { padding-left: 2.35rem; width: 100%; }
 .search input { width: 230px; }
+select.filter { width: auto; }
 
 /* Cartes */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 1.1rem 1.3rem; box-shadow: var(--sh-1); }

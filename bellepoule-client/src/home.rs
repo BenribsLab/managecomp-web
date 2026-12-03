@@ -23,6 +23,23 @@ pub fn Home() -> impl IntoView {
     let search = RwSignal::new(String::new());
     let show_hidden = RwSignal::new(false);
     let show_pages = RwSignal::new(false);
+    let weapon = RwSignal::new(String::new());
+    let category = RwSignal::new(String::new());
+    // Valeurs proposées par les filtres : celles des compétitions visibles.
+    let choices = move |field: fn(&ContestSummary) -> &String| -> Vec<String> {
+        let mut v: Vec<String> = match contests.get() {
+            Some(Ok(list)) => list
+                .iter()
+                .filter(|c| c.hidden == show_hidden.get())
+                .map(|c| field(c).clone())
+                .filter(|s| !s.is_empty())
+                .collect(),
+            _ => Vec::new(),
+        };
+        v.sort();
+        v.dedup();
+        v
+    };
 
     view! {
         <header class="page-head">
@@ -56,6 +73,14 @@ pub fn Home() -> impl IntoView {
                 <Icon name="search" />
                 <input type="search" placeholder="Rechercher" prop:value=move || search.get() on:input=move |ev| search.set(event_target_value(&ev)) />
             </label>
+            <select class="filter" prop:value=move || weapon.get() on:change=move |ev| weapon.set(event_target_value(&ev))>
+                <option value="">"Toutes les armes"</option>
+                {move || choices(|c| &c.weapon_label).into_iter().map(|w| view! { <option value=w.clone() selected=w == weapon.get_untracked()>{w.clone()}</option> }).collect_view()}
+            </select>
+            <select class="filter" prop:value=move || category.get() on:change=move |ev| category.set(event_target_value(&ev))>
+                <option value="">"Toutes les catégories"</option>
+                {move || choices(|c| &c.category).into_iter().map(|w| view! { <option value=w.clone() selected=w == category.get_untracked()>{w.clone()}</option> }).collect_view()}
+            </select>
             <ImportButton on_done=reload />
             <button on:click=move |_| choosing.set(true)><Icon name="plus" />"Nouvelle compétition"</button>
         </header>
@@ -74,11 +99,16 @@ pub fn Home() -> impl IntoView {
                 let needle = search.get().to_lowercase();
                 let retired = list.iter().filter(|c| c.hidden).count();
                 let hidden = show_hidden.get();
-                let list: Vec<_> = list
+                let (w, cat) = (weapon.get(), category.get());
+                let mut list: Vec<_> = list
                     .into_iter()
                     .filter(|c| c.hidden == hidden)
+                    .filter(|c| w.is_empty() || c.weapon_label == w)
+                    .filter(|c| cat.is_empty() || c.category == cat)
                     .filter(|c| needle.is_empty() || format!("{} {} {} {}", c.name, c.label, c.location, c.category).to_lowercase().contains(&needle))
                     .collect();
+                // Les plus récentes d'abord (date jj/mm/aaaa).
+                list.sort_by_key(|c| std::cmp::Reverse(date_key(&c.date)));
                 view! {
                     {(hidden && list.is_empty()).then(|| view! { <p class="muted">"Aucune compétition retirée."</p> })}
                     <ContestCards list=list on_change=reload />
@@ -110,6 +140,15 @@ pub fn Home() -> impl IntoView {
                 None => view! { <p class="muted">"Chargement…"</p> }.into_any(),
             }}
         </Show>
+    }
+}
+
+/// Clé de tri `(année, mois, jour)` d'une date `jj/mm/aaaa`.
+fn date_key(date: &str) -> (u32, u32, u32) {
+    let p: Vec<u32> = date.split('/').map(|s| s.trim().parse().unwrap_or(0)).collect();
+    match p.as_slice() {
+        [d, m, y] => (*y, *m, *d),
+        _ => (0, 0, 0),
     }
 }
 
